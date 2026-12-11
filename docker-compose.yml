@@ -1,0 +1,31 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: prochat-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${EMBEDDED_PG_USER:-prochat}
+      POSTGRES_PASSWORD: ${EMBEDDED_PG_PASSWORD:-prochat_secret}
+      POSTGRES_DB: ${EMBEDDED_PG_DB:-prochat}
+    ports:
+      - "5432:5432"
+    volumes:
+      - prochat_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${EMBEDDED_PG_USER:-prochat} -d ${EMBEDDED_PG_DB:-prochat}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: prochat-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - prochat_redis:/data
+
+volumes:
+  prochat_pgdata:
+  prochat_redis:

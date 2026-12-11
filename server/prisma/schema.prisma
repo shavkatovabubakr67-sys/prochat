@@ -1,0 +1,421 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum PlatformRole {
+  OWNER
+  MODERATOR
+  MEMBER
+}
+
+enum ConversationType {
+  DIRECT
+  GROUP
+}
+
+enum GroupMemberRole {
+  OWNER
+  ADMIN
+  MODERATOR
+  MEMBER
+}
+
+enum MessageType {
+  TEXT
+  IMAGE
+  VIDEO
+  AUDIO
+  VOICE
+  FILE
+  SYSTEM
+}
+
+enum CallType {
+  AUDIO
+  VIDEO
+  GROUP_VOICE
+}
+
+enum CallStatus {
+  RINGING
+  ACTIVE
+  ENDED
+  REJECTED
+  MISSED
+  FAILED
+}
+
+enum NotificationType {
+  NEW_MESSAGE
+  GROUP_INVITE
+  CALL
+  NEW_CONTACT
+  GROUP_ACTIVITY
+  SYSTEM
+}
+
+enum PrivacyVisibility {
+  EVERYONE
+  CONTACTS
+  NOBODY
+}
+
+model User {
+  id           String       @id @default(cuid())
+  email        String       @unique
+  username     String       @unique
+  passwordHash String
+  role         PlatformRole @default(MEMBER)
+  isBlocked    Boolean      @default(false)
+  blockedUntil DateTime?
+  blockReason  String?
+  isOnline     Boolean      @default(false)
+  lastSeenAt   DateTime     @default(now())
+  invitedById  String?
+  invitationId String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  invitedBy   User?       @relation("UserInviter", fields: [invitedById], references: [id], onDelete: SetNull)
+  invitees    User[]      @relation("UserInviter")
+  invitation  Invitation? @relation("InvitationUsed", fields: [invitationId], references: [id], onDelete: SetNull)
+
+  profile             Profile?
+  sessions            Session[]
+  settings            UserSetting?
+  createdInvitations  Invitation[]         @relation("InvitationCreator")
+  conversationMembers ConversationMember[]
+  messages            Message[]            @relation("MessageSender")
+  pinnedMessages      Message[]            @relation("MessagePinner")
+  reactions           MessageReaction[]
+  contactsOwned       Contact[]            @relation("ContactOwner")
+  contactsOf          Contact[]            @relation("ContactTarget")
+  createdGroups       Group[]              @relation("GroupCreator")
+  groupRoles          GroupRole[]
+  callsInitiated      Call[]               @relation("CallCaller")
+  callsReceived       Call[]               @relation("CallCallee")
+  notifications       Notification[]
+  passwordResetTokens PasswordResetToken[]
+
+  @@index([username])
+  @@index([email])
+  @@index([role])
+  @@index([isOnline, lastSeenAt])
+  @@map("users")
+}
+
+model Profile {
+  id         String   @id @default(cuid())
+  userId     String   @unique
+  fullName   String
+  bio        String   @default("")
+  avatarUrl  String?
+  phone      String?
+  statusText String?
+  updatedAt  DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([fullName])
+  @@map("profiles")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  userId       String
+  tokenHash    String   @unique
+  userAgent    String?
+  deviceName   String?
+  ipAddress    String?
+  isRevoked    Boolean  @default(false)
+  expiresAt    DateTime
+  lastActiveAt DateTime @default(now())
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRevoked])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model Invitation {
+  id           String       @id @default(cuid())
+  code         String       @unique
+  label        String?
+  targetEmail  String?
+  assignedRole PlatformRole @default(MEMBER)
+  createdById  String
+  maxUses      Int?
+  usedCount    Int          @default(0)
+  expiresAt    DateTime?
+  isRevoked    Boolean      @default(false)
+  createdAt    DateTime     @default(now())
+
+  createdBy User   @relation("InvitationCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  usedBy    User[] @relation("InvitationUsed")
+
+  @@index([code])
+  @@index([createdById])
+  @@map("invitations")
+}
+
+model Conversation {
+  id            String           @id @default(cuid())
+  type          ConversationType
+  directKey     String?          @unique
+  groupId       String?          @unique
+  lastMessageAt DateTime?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  group    Group?               @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  members  ConversationMember[]
+  messages Message[]
+  calls    Call[]
+
+  @@index([lastMessageAt])
+  @@index([type])
+  @@map("conversations")
+}
+
+model ConversationMember {
+  id                String    @id @default(cuid())
+  conversationId    String
+  userId            String
+  isArchived        Boolean   @default(false)
+  isMuted           Boolean   @default(false)
+  isPinned          Boolean   @default(false)
+  lastReadAt        DateTime?
+  lastReadMessageId String?
+  clearedBefore     DateTime?
+  joinedAt          DateTime  @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, userId])
+  @@index([userId, isArchived])
+  @@map("conversation_members")
+}
+
+model Group {
+  id                   String   @id @default(cuid())
+  name                 String
+  description          String   @default("")
+  avatarUrl            String?
+  inviteCode           String?  @unique
+  isPublic             Boolean  @default(false)
+  allowMemberInvites   Boolean  @default(true)
+  onlyAdminsCanMessage Boolean  @default(false)
+  createdById          String
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  createdBy    User          @relation("GroupCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  conversation Conversation?
+  roles        GroupRole[]
+  calls        Call[]
+
+  @@index([name])
+  @@index([inviteCode])
+  @@map("groups")
+}
+
+model GroupRole {
+  id                String          @id @default(cuid())
+  groupId           String
+  userId            String
+  role              GroupMemberRole @default(MEMBER)
+  canPinMessages    Boolean         @default(false)
+  canDeleteMessages Boolean         @default(false)
+  canManageMembers  Boolean         @default(false)
+  canManageVoice    Boolean         @default(false)
+  assignedAt        DateTime        @default(now())
+
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, userId])
+  @@index([userId])
+  @@map("group_roles")
+}
+
+model Message {
+  id                String      @id @default(cuid())
+  conversationId    String
+  senderId          String
+  type              MessageType @default(TEXT)
+  content           String      @default("") @db.Text
+  replyToId         String?
+  forwardedFromId   String?
+  isEdited          Boolean     @default(false)
+  editedAt          DateTime?
+  isPinned          Boolean     @default(false)
+  pinnedAt          DateTime?
+  pinnedById        String?
+  isDeleted         Boolean     @default(false)
+  deletedForUserIds String[]    @default([])
+  deliveredToIds    String[]    @default([])
+  readByIds         String[]    @default([])
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  conversation  Conversation      @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender        User              @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  pinnedBy      User?             @relation("MessagePinner", fields: [pinnedById], references: [id], onDelete: SetNull)
+  replyTo       Message?          @relation("MessageReply", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies       Message[]         @relation("MessageReply")
+  forwardedFrom Message?          @relation("MessageForward", fields: [forwardedFromId], references: [id], onDelete: SetNull)
+  forwards      Message[]         @relation("MessageForward")
+  attachments   Attachment[]
+  reactions     MessageReaction[]
+
+  @@index([conversationId, createdAt])
+  @@index([conversationId, isPinned])
+  @@index([senderId])
+  @@map("messages")
+}
+
+model MessageReaction {
+  id        String   @id @default(cuid())
+  messageId String
+  userId    String
+  emoji     String
+  createdAt DateTime @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId, emoji])
+  @@index([messageId])
+  @@map("message_reactions")
+}
+
+model Attachment {
+  id          String   @id @default(cuid())
+  messageId   String
+  fileName    String
+  storedName  String
+  mimeType    String
+  sizeBytes   Int
+  url         String
+  durationSec Float?
+  waveform    Int[]    @default([])
+  width       Int?
+  height      Int?
+  createdAt   DateTime @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([messageId])
+  @@map("attachments")
+}
+
+model Contact {
+  id            String   @id @default(cuid())
+  ownerId       String
+  contactUserId String
+  nickname      String?
+  isBlocked     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  owner       User @relation("ContactOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  contactUser User @relation("ContactTarget", fields: [contactUserId], references: [id], onDelete: Cascade)
+
+  @@unique([ownerId, contactUserId])
+  @@index([ownerId])
+  @@map("contacts")
+}
+
+model Call {
+  id             String     @id @default(cuid())
+  conversationId String?
+  groupId        String?
+  callerId       String
+  calleeId       String?
+  type           CallType
+  status         CallStatus @default(RINGING)
+  startedAt      DateTime   @default(now())
+  answeredAt     DateTime?
+  endedAt        DateTime?
+  durationSec    Int        @default(0)
+
+  conversation Conversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  group        Group?        @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  caller       User          @relation("CallCaller", fields: [callerId], references: [id], onDelete: Cascade)
+  callee       User?         @relation("CallCallee", fields: [calleeId], references: [id], onDelete: SetNull)
+
+  @@index([callerId, startedAt])
+  @@index([calleeId, startedAt])
+  @@index([conversationId])
+  @@map("calls")
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  type      NotificationType
+  title     String
+  body      String
+  linkUrl   String?
+  metadata  Json?
+  isRead    Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+  @@map("notifications")
+}
+
+model UserSetting {
+  id                     String            @id @default(cuid())
+  userId                 String            @unique
+  theme                  String            @default("system")
+  lastSeenVisibility     PrivacyVisibility @default(EVERYONE)
+  profilePhotoVisibility PrivacyVisibility @default(EVERYONE)
+  callPermission         PrivacyVisibility @default(EVERYONE)
+  readReceiptsEnabled    Boolean           @default(true)
+  notificationsEnabled   Boolean           @default(true)
+  soundEnabled           Boolean           @default(true)
+  updatedAt              DateTime          @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_settings")
+}
+
+model SystemSetting {
+  id                   String   @id @default("singleton")
+  platformName         String   @default("PROCHAT")
+  inviteOnly           Boolean  @default(true)
+  maxUploadSizeMb      Int      @default(25)
+  minPasswordLength    Int      @default(8)
+  allowGroupCreation   Boolean  @default(true)
+  allowCalls           Boolean  @default(true)
+  allowVoiceMessages   Boolean  @default(true)
+  sessionTtlDays       Int      @default(30)
+  updatedAt            DateTime @updatedAt
+
+  @@map("system_settings")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}

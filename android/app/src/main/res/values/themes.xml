@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.PROCHAT" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:statusBarColor">#070912</item>
+        <item name="android:navigationBarColor">#070912</item>
+        <item name="android:windowBackground">#070912</item>
+    </style>
+</resources>

@@ -1,0 +1,12 @@
+**/node_modules
+**/.pgdata
+**/.pgdata-test
+server/.env
+server/uploads
+server/.dev-session-secret
+client/dist
+server/dist
+android
+*.apk
+*.zip
+.git

@@ -1,0 +1,40 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Build outputs
+dist/
+**/dist/
+build/
+
+# Environment
+.env
+.env.local
+.env.*.local
+server/.env
+
+# Uploads & Local DB Data
+server/uploads/*
+!server/uploads/.gitkeep
+server/.pgdata/
+server/.pgdata-test/
+.pgdata/
+.pgdata-test/
+server/.dev-session-secret
+
+# Logs & OS & IDE
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.idea/
+
+# Android build artifacts & archives
+android/local.properties
+android/.gradle/
+android/.kotlin/
+android/app/build/
+android/build/
+*.apk
+*.zip
+

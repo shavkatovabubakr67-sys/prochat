@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">PROCHAT</string>
+    <string name="shortcut_server_short">Server manzili</string>
+    <string name="shortcut_server_long">Server manzilini sozlash</string>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="server_settings"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_server_short"
+        android:shortcutLongLabel="@string/shortcut_server_long">
+        <intent
+            android:action="uz.prochat.app.OPEN_SETTINGS"
+            android:targetPackage="uz.prochat.app"
+            android:targetClass="uz.prochat.app.MainActivity" />
+    </shortcut>
+</shortcuts>
