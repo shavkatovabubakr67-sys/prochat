@@ -12,7 +12,7 @@ COPY client/package*.json ./client/
 RUN npm ci --prefix client
 
 COPY server/prisma ./server/prisma
-RUN npx --prefix server prisma generate
+RUN ./server/node_modules/.bin/prisma generate --schema=server/prisma/schema.prisma
 
 COPY server/tsconfig.json ./server/
 COPY server/src ./server/src
